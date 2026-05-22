@@ -1,0 +1,6 @@
+id,llm_team_id,gw,snapshot_id,transfers,hit_cost,used_wildcard,created_at
+7c46113e-7032-4282-9a6f-9589929a427a,test-lineup-flow2,99,none,[],0,0,2026-05-15T15:50:34.639028+00:00
+14447bda-a3e4-467a-9d19-5bab4c4467d8,notebook-arena-team,37,none,[],0,0,2026-05-15T16:46:39.252120+00:00
+267ad281-eaf4-46b8-bd11-35112f9dcaa4,notebook-arena-team,37,none,[],0,0,2026-05-15T17:30:40.162796+00:00
+e19d737a-6475-4f95-9163-b3a1b6ddda7d,notebook-arena-team,38,none,[],0,0,2026-05-15T18:42:08.359347+00:00
+971554f0-bbf9-4e83-b381-53c80dd87b85,notebook-arena-team,38,none,[],0,0,2026-05-15T18:48:01.654397+00:00

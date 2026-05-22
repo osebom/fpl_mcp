@@ -1,0 +1,6 @@
+llm_team_id,gw,squad_player_ids,bank,free_transfers,chips_remaining,updated_at
+test-submit-flow,99,"[470, 411, 5, 74, 517, 21, 515, 449, 430, 249, 136, 565, 242, 606, 683]",11.0,1,"{""wildcard"": 1, ""bench_boost"": 1, ""triple_captain"": 1}",2026-05-15T13:27:52.809295+00:00
+test-lineup-flow,99,"[470, 411, 5, 74, 517, 21, 515, 449, 430, 249, 136, 565, 242, 606, 683]",11.0,1,"{""wildcard"": 1, ""bench_boost"": 1, ""triple_captain"": 1}",2026-05-15T15:49:44.518069+00:00
+test-lineup-flow2,99,"[470, 411, 5, 74, 517, 21, 515, 449, 430, 249, 136, 565, 242, 606, 683]",11.0,2,"{""wildcard"": 1, ""bench_boost"": 1, ""triple_captain"": 1}",2026-05-15T15:50:34.638671+00:00
+notebook-arena-team,37,"[470, 411, 5, 74, 517, 21, 515, 449, 430, 249, 136, 565, 242, 606, 683]",11.0,3,"{""wildcard"": 1, ""bench_boost"": 1, ""triple_captain"": 1}",2026-05-15T17:30:40.160812+00:00
+notebook-arena-team,38,"[470, 411, 5, 74, 517, 21, 515, 449, 430, 249, 136, 565, 242, 606, 683]",11.0,5,"{""wildcard"": 1, ""bench_boost"": 1, ""triple_captain"": 1}",2026-05-15T18:48:01.653625+00:00

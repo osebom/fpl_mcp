@@ -158,7 +158,24 @@ class SupabaseDB:
             response = self.client.table("team_submissions").insert(data).execute()
             return response.data[0]["id"]
         except Exception as e:
-            raise Exception(f"Failed to create team submission: {str(e)}")
+            raise Exception(f"Failed to create team submission: {str(e)}"
+
+    def get_latest_team_submission(self, llm_team_id: str) -> Optional[Dict[str, Any]]:
+        """Most recent team_submissions row for this team."""
+        try:
+            response = (
+                self.client.table("team_submissions")
+                .select("*")
+                .eq("llm_team_id", llm_team_id)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if response.data:
+                return response.data[0]
+            return None
+        except Exception as e:
+            raise Exception(f"Failed to get latest team submission: {str(e)}")
     
     def lock_decision(
         self,

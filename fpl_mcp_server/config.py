@@ -1,6 +1,7 @@
 """Configuration management for FPL MCP Server."""
 
 import os
+from pathlib import Path
 from typing import Optional
 from dotenv import load_dotenv
 
@@ -39,11 +40,38 @@ class Config:
     MCP_SERVER_PORT: int = int(os.getenv("MCP_SERVER_PORT", "8000"))
     MCP_SERVER_URL: str = os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8000/mcp")
 
-    # LLM network resilience (LangChain adapters)
-    # Kept intentionally conservative so notebook runs don't fail on transient timeouts.
-    LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
+    # Arena persistence: CSV under FPL_CSV_DATA_DIR (default data/fpl_arena/) when
+    # FPL_USE_CSV_STORE is true (default). Set FPL_USE_CSV_STORE=false to use Supabase
+    # for team_state / transfers when SUPABASE_URL and SUPABASE_KEY are set.
+    FPL_USE_CSV_STORE: str = os.getenv("FPL_USE_CSV_STORE", "true")
+
+    # LLM network resilience (LangChain adapters + orchestrator retry loop)
+    LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "180"))
+    LLM_TIMEOUT_WITH_TOOLS_SECONDS: float = float(
+        os.getenv("LLM_TIMEOUT_WITH_TOOLS_SECONDS", "600")
+    )
     LLM_MAX_RETRIES: int = int(os.getenv("LLM_MAX_RETRIES", "2"))
+    LLM_RETRY_MAX_ATTEMPTS: int = int(os.getenv("LLM_RETRY_MAX_ATTEMPTS", "5"))
+    LLM_RETRY_BASE_DELAY_SECONDS: float = float(
+        os.getenv("LLM_RETRY_BASE_DELAY_SECONDS", "5")
+    )
+    # Max failed submit_transfers / submit_team attempts per run before giving up
+    ARENA_SUBMIT_MAX_RETRIES: int = int(os.getenv("ARENA_SUBMIT_MAX_RETRIES", "3"))
+    GROQ_TOOL_RESULT_MAX_CHARS: int = int(os.getenv("GROQ_TOOL_RESULT_MAX_CHARS", "2000"))
     
+    @classmethod
+    def fpl_csv_data_dir(cls) -> Path:
+        """Directory for arena CSV files (team_state.csv, transfer_submissions.csv)."""
+        raw = os.getenv("FPL_CSV_DATA_DIR")
+        if raw:
+            return Path(raw).expanduser().resolve()
+        return (Path(__file__).resolve().parent.parent / "data" / "fpl_arena").resolve()
+
+    @classmethod
+    def arena_prefers_csv(cls) -> bool:
+        v = (cls.FPL_USE_CSV_STORE or "true").strip().lower()
+        return v not in ("0", "false", "no", "off")
+
     @classmethod
     def validate(cls) -> None:
         """Validate required configuration."""

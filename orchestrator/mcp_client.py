@@ -160,6 +160,47 @@ class MCPClient:
                     "and next N fixtures (with opponent ids + difficulty). Rejects huge lists (<=12)."
                 ),
             },
+            {
+                "name": "get_current_squad",
+                "description": (
+                    "Current 15-man squad, bank (£m), free transfers, chips from arena storage, "
+                    "plus FPL current/next gameweek from the official API."
+                ),
+            },
+            {
+                "name": "get_latest_lineup",
+                "description": (
+                    "Most recent saved starting XI, bench order, captain and vice for an arena team."
+                ),
+            },
+            {
+                "name": "get_llm_team_state",
+                "description": "Alias for get_current_squad.",
+            },
+            {
+                "name": "set_llm_team_state",
+                "description": (
+                    "Save 15-player squad + bank (£m) for an llm_team_id and gw; validates 2/5/5/3 and max 3 per club."
+                ),
+            },
+            {
+                "name": "preview_transfers",
+                "description": (
+                    "Validate transfers without saving (budget, club limits, squad shape, hit cost)."
+                ),
+            },
+            {
+                "name": "submit_transfers",
+                "description": (
+                    "Validate and persist transfers to arena storage (CSV by default), updating squad and bank."
+                ),
+            },
+            {
+                "name": "submit_team",
+                "description": (
+                    "Save starting XI (11), bench (4), captain, vice for a gameweek; FPL formation rules enforced."
+                ),
+            },
         ]
 
     async def call_tool(self, tool_name: str, **kwargs) -> Dict[str, Any]:
@@ -203,6 +244,43 @@ class MCPClient:
             return await self.find_players_by_position(**kwargs)
         elif tool_name == "enrich_player_shortlist":
             return await self.enrich_player_shortlist(**kwargs)
+        elif tool_name == "get_current_squad":
+            if self._use_remote_server:
+                return await self._call_remote_tool(
+                    "get_current_squad",
+                    {"llm_team_id": kwargs.get("llm_team_id")},
+                )
+            return await self._get_current_squad_impl(kwargs.get("llm_team_id") or "")
+        elif tool_name == "get_latest_lineup":
+            if self._use_remote_server:
+                return await self._call_remote_tool(
+                    "get_latest_lineup",
+                    {"llm_team_id": kwargs.get("llm_team_id")},
+                )
+            return await self._get_latest_lineup_impl(kwargs.get("llm_team_id") or "")
+        elif tool_name == "get_llm_team_state":
+            if self._use_remote_server:
+                return await self._call_remote_tool(
+                    "get_llm_team_state",
+                    {"llm_team_id": kwargs.get("llm_team_id")},
+                )
+            return await self._get_current_squad_impl(kwargs.get("llm_team_id") or "")
+        elif tool_name == "set_llm_team_state":
+            if self._use_remote_server:
+                return await self._call_remote_tool("set_llm_team_state", dict(kwargs))
+            return await self._set_llm_team_state_impl(kwargs)
+        elif tool_name == "preview_transfers":
+            if self._use_remote_server:
+                return await self._call_remote_tool("preview_transfers", dict(kwargs))
+            return await self._preview_transfers_impl(kwargs)
+        elif tool_name == "submit_transfers":
+            if self._use_remote_server:
+                return await self._call_remote_tool("submit_transfers", dict(kwargs))
+            return await self._submit_transfers_impl(kwargs)
+        elif tool_name == "submit_team":
+            if self._use_remote_server:
+                return await self._call_remote_tool("submit_team", dict(kwargs))
+            return await self._submit_team_impl(kwargs)
         else:
             # Forward-compat: if server advertises a tool we don't have a local wrapper for,
             # call it remotely by name.
@@ -514,6 +592,62 @@ class MCPClient:
             "is_started": current_event.get("is_started", False)
         }
     
+    async def _get_current_squad_impl(self, llm_team_id: str) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import get_current_squad
+
+        return await get_current_squad(llm_team_id)
+
+    async def _get_latest_lineup_impl(self, llm_team_id: str) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import get_latest_lineup
+
+        return await get_latest_lineup(llm_team_id)
+
+    async def _set_llm_team_state_impl(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import set_llm_team_state
+
+        return await set_llm_team_state(
+            llm_team_id=kwargs["llm_team_id"],
+            gw=int(kwargs["gw"]),
+            squad_player_ids=kwargs["squad_player_ids"],
+            bank_million_pounds=float(kwargs["bank_million_pounds"]),
+            free_transfers=int(kwargs.get("free_transfers", 1)),
+            chips_remaining=kwargs.get("chips_remaining"),
+        )
+
+    async def _preview_transfers_impl(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import preview_transfers
+
+        return await preview_transfers(
+            llm_team_id=kwargs["llm_team_id"],
+            transfers=kwargs.get("transfers") or [],
+            use_wildcard=bool(kwargs.get("use_wildcard", False)),
+        )
+
+    async def _submit_transfers_impl(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import submit_transfers
+
+        return await submit_transfers(
+            llm_team_id=kwargs["llm_team_id"],
+            gw=int(kwargs["gw"]),
+            snapshot_id=str(kwargs.get("snapshot_id") or "none"),
+            transfers=kwargs.get("transfers") or [],
+            use_wildcard=bool(kwargs.get("use_wildcard", False)),
+        )
+
+    async def _submit_team_impl(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        from fpl_mcp_server.write_tools import submit_team
+
+        return await submit_team(
+            llm_team_id=kwargs["llm_team_id"],
+            gw=int(kwargs["gw"]),
+            snapshot_id=str(kwargs.get("snapshot_id") or "none"),
+            starting_xi=kwargs["starting_xi"],
+            bench=kwargs["bench"],
+            captain_id=int(kwargs["captain_id"]),
+            vice_id=int(kwargs["vice_id"]),
+            chip=str(kwargs.get("chip") or "none"),
+        )
+
     async def close(self):
         """Close the HTTP client."""
         await self.client.aclose()

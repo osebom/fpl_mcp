@@ -16,6 +16,12 @@ except ImportError:
     GROQ_AVAILABLE = False
 
 
+def _llm_timeout_seconds(*, with_tools: bool) -> float:
+    if with_tools:
+        return float(Config.LLM_TIMEOUT_WITH_TOOLS_SECONDS)
+    return float(Config.LLM_TIMEOUT_SECONDS)
+
+
 class LLMAdapter(ABC):
     """Abstract base class for LLM adapters."""
     
@@ -49,8 +55,8 @@ class OpenAIAdapter(LLMAdapter):
             model=model_name,
             api_key=self._api_key,
             temperature=0.7,
-            timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-            max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+            timeout=_llm_timeout_seconds(with_tools=False),
+            max_retries=Config.LLM_MAX_RETRIES,
         )
     
     async def generate(
@@ -62,14 +68,15 @@ class OpenAIAdapter(LLMAdapter):
         """Generate a response using OpenAI."""
         # Use the api_key from initialization, fallback to config
         api_key = getattr(self, '_api_key', None) or Config.OPENAI_API_KEY
+        timeout = _llm_timeout_seconds(with_tools=bool(tools))
         
         if tools:
             self.llm = ChatOpenAI(
                 model=self.model_name,
                 api_key=api_key,
                 temperature=temperature,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=timeout,
+                max_retries=Config.LLM_MAX_RETRIES,
             ).bind_tools(tools)
         else:
             # Recreate LLM with current settings if tools not provided
@@ -77,8 +84,8 @@ class OpenAIAdapter(LLMAdapter):
                 model=self.model_name,
                 api_key=api_key,
                 temperature=temperature,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=timeout,
+                max_retries=Config.LLM_MAX_RETRIES,
             )
         
         response = await self.llm.ainvoke(messages)
@@ -100,8 +107,8 @@ class CohereAdapter(LLMAdapter):
             cohere_api_key=api_key or Config.COHERE_API_KEY,
             temperature=0.7,
             # Ensure transient network issues don't crash the run
-            timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-            max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+            timeout=_llm_timeout_seconds(with_tools=False),
+            max_retries=Config.LLM_MAX_RETRIES,
         )
     
     async def generate(
@@ -111,13 +118,13 @@ class CohereAdapter(LLMAdapter):
         temperature: float = 0.7
     ) -> BaseMessage:
         """Generate a response using Cohere."""
-        # Create LLM instance with current settings
+        timeout = _llm_timeout_seconds(with_tools=bool(tools))
         llm = ChatCohere(
             model=self.model_name,
             cohere_api_key=Config.COHERE_API_KEY,
             temperature=temperature,
-            timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-            max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+            timeout=timeout,
+            max_retries=Config.LLM_MAX_RETRIES,
         )
         
         # Bind tools if provided (Cohere supports tool calling via bind_tools)
@@ -154,8 +161,8 @@ class GroqAdapter(LLMAdapter):
                 model=model_name,
                 groq_api_key=self._api_key,
                 temperature=0.7,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=_llm_timeout_seconds(with_tools=False),
+                max_retries=Config.LLM_MAX_RETRIES,
             )
         else:
             # Fallback to OpenAI-compatible API (Groq supports OpenAI-compatible endpoints)
@@ -164,8 +171,8 @@ class GroqAdapter(LLMAdapter):
                 api_key=self._api_key,
                 base_url="https://api.groq.com/openai/v1",
                 temperature=0.7,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=_llm_timeout_seconds(with_tools=False),
+                max_retries=Config.LLM_MAX_RETRIES,
             )
     
     async def generate(
@@ -175,27 +182,25 @@ class GroqAdapter(LLMAdapter):
         temperature: float = 0.7
     ) -> BaseMessage:
         """Generate a response using Groq."""
-        # Use the api_key from initialization
         api_key = getattr(self, '_api_key', None) or Config.GROQ_API_KEY
+        timeout = _llm_timeout_seconds(with_tools=bool(tools))
         
         if GROQ_AVAILABLE:
-            # Use langchain-groq
             llm = ChatGroq(
                 model=self.model_name,
                 groq_api_key=api_key,
                 temperature=temperature,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=timeout,
+                max_retries=Config.LLM_MAX_RETRIES,
             )
         else:
-            # Fallback to OpenAI-compatible API
             llm = ChatOpenAI(
                 model=self.model_name,
                 api_key=api_key,
                 base_url="https://api.groq.com/openai/v1",
                 temperature=temperature,
-                timeout=float(getattr(Config, "LLM_TIMEOUT_SECONDS", 60)),
-                max_retries=int(getattr(Config, "LLM_MAX_RETRIES", 2)),
+                timeout=timeout,
+                max_retries=Config.LLM_MAX_RETRIES,
             )
         
         # Bind tools if provided

@@ -42,3 +42,6 @@ ENV/
 # OS
 .DS_Store
 Thumbs.db
+
+# Arena CSV persistence (team_state, transfers, lineups)
+# Tracked under data/fpl_arena/

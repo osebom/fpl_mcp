@@ -652,8 +652,123 @@ async def enrich_player_shortlist(
         return {"error": f"Failed to enrich shortlist: {str(e)}"}
 
 
-# Removed Supabase-dependent tools (create_snapshot_tool, get_snapshot_tool, calculate_gw_points_tool)
-# These will be added back when database functionality is needed
+@mcp.tool()
+async def get_current_squad(llm_team_id: str) -> Dict[str, Any]:
+    """
+    Current 15-man squad, bank (£m), free transfers, chips (from arena CSV/DB), plus live FPL
+    gameweek (current_gw, next_gw, deadline) from bootstrap-static. Call first — do not hard-code ids.
+    """
+    from fpl_mcp_server.write_tools import get_current_squad as _impl
+
+    return await _impl(llm_team_id)
+
+
+@mcp.tool()
+async def get_latest_lineup(llm_team_id: str) -> Dict[str, Any]:
+    """
+    Most recent saved starting XI, bench (sub order), captain and vice for an arena team.
+    Use as the baseline before picking a new lineup for the upcoming gameweek.
+    """
+    from fpl_mcp_server.write_tools import get_latest_lineup as _impl
+
+    return await _impl(llm_team_id)
+
+
+@mcp.tool()
+async def get_llm_team_state(llm_team_id: str) -> Dict[str, Any]:
+    """Backward-compatible alias for get_current_squad."""
+    from fpl_mcp_server.write_tools import get_current_squad as _impl
+
+    return await _impl(llm_team_id)
+
+
+@mcp.tool()
+async def set_llm_team_state(
+    llm_team_id: str,
+    gw: int,
+    squad_player_ids: List[int],
+    bank_million_pounds: float,
+    free_transfers: int = 1,
+    chips_remaining: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Save or replace team_state for one gameweek: exactly 15 player ids, valid 2/5/5/3 shape,
+    max 3 per club. Bank is in £ millions (e.g. 1.1). Use before preview/submit transfers if no row exists yet.
+    """
+    from fpl_mcp_server.write_tools import set_llm_team_state as _impl
+
+    return await _impl(
+        llm_team_id,
+        gw,
+        squad_player_ids,
+        bank_million_pounds,
+        free_transfers=free_transfers,
+        chips_remaining=chips_remaining,
+    )
+
+
+@mcp.tool()
+async def preview_transfers(
+    llm_team_id: str,
+    transfers: List[Dict[str, Any]],
+    use_wildcard: bool = False,
+) -> Dict[str, Any]:
+    """
+    Validate proposed transfers without persisting: budget, 3-per-club, 2/5/5/3 squad, hit cost.
+    Each transfer must be {\"out_player_id\": int, \"in_player_id\": int}.
+    """
+    from fpl_mcp_server.write_tools import preview_transfers as _impl
+
+    return await _impl(llm_team_id, transfers, use_wildcard=use_wildcard)
+
+
+@mcp.tool()
+async def submit_transfers(
+    llm_team_id: str,
+    gw: int,
+    snapshot_id: str,
+    transfers: List[Dict[str, Any]],
+    use_wildcard: bool = False,
+) -> Dict[str, Any]:
+    """
+    Validate and save transfers: updates team_state and appends a row to transfer_submissions CSV
+    (when using CSV storage). snapshot_id can be a placeholder string (e.g. \"none\") if snapshots are unused.
+    """
+    from fpl_mcp_server.write_tools import submit_transfers as _impl
+
+    return await _impl(llm_team_id, gw, snapshot_id, transfers, use_wildcard=use_wildcard)
+
+
+@mcp.tool()
+async def submit_team(
+    llm_team_id: str,
+    gw: int,
+    snapshot_id: str,
+    starting_xi: List[int],
+    bench: List[int],
+    captain_id: int,
+    vice_id: int,
+    chip: str = "none",
+) -> Dict[str, Any]:
+    """
+    Save starting XI, bench order, captain, vice, and optional chip for a gameweek.
+
+    FPL rules enforced: 11 in XI (1 GK, 3–5 DEF, 2–5 MID, 1–3 FWD); bench 4 (1 GK + 3 outfield);
+    captain and vice in XI; XI+bench must be exactly the current 15-man squad after transfers.
+    Call after submit_transfers for the same gw.
+    """
+    from fpl_mcp_server.write_tools import submit_team as _impl
+
+    return await _impl(
+        llm_team_id,
+        gw,
+        snapshot_id,
+        starting_xi,
+        bench,
+        captain_id,
+        vice_id,
+        chip=chip,
+    )
 
 
 if __name__ == "__main__":

@@ -174,6 +174,35 @@ class FPLValidator:
         
         return True, None
     
+    def validate_lineup_partition(
+        self,
+        starting_xi: List[int],
+        bench: List[int],
+        squad_player_ids: List[int],
+    ) -> Tuple[bool, Optional[str]]:
+        """
+        XI + bench must partition the 15-man squad (no overlap, no omissions).
+        """
+        if len(set(starting_xi)) != len(starting_xi):
+            return False, "starting_xi contains duplicate player ids"
+        if len(set(bench)) != len(bench):
+            return False, "bench contains duplicate player ids"
+        overlap = set(starting_xi) & set(bench)
+        if overlap:
+            return False, f"Player(s) in both XI and bench: {sorted(overlap)}"
+        combined = set(starting_xi) | set(bench)
+        squad_set = set(squad_player_ids)
+        if combined != squad_set:
+            missing = squad_set - combined
+            extra = combined - squad_set
+            parts = []
+            if missing:
+                parts.append(f"missing from lineup: {sorted(missing)}")
+            if extra:
+                parts.append(f"not in squad: {sorted(extra)}")
+            return False, "Lineup must include every squad player exactly once: " + "; ".join(parts)
+        return True, None
+
     def validate_captain_vice(
         self,
         captain_id: int,
@@ -263,7 +292,13 @@ class FPLValidator:
         await self._ensure_bootstrap()
         
         if not transfers:
-            return True, None, {"hit_cost": 0, "new_free_transfers": self.calculate_free_transfers(current_free_transfers, 0, use_wildcard)}
+            new_ft = self.calculate_free_transfers(current_free_transfers, 0, use_wildcard)
+            return True, None, {
+                "hit_cost": 0,
+                "new_bank": current_bank,
+                "new_squad": list(current_squad),
+                "new_free_transfers": new_ft,
+            }
         
         if use_wildcard and chips_remaining.get("wildcard", 0) == 0:
             return False, "Wildcard not available", {}
